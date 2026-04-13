@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analyseur de Texte — לסלו רוט</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Syne+Mono&family=Frank+Ruhl+Libre:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0f;--surface:#16161a;--surface2:#1e1e24;--border:#2a2a35;
+  --gold:#c9a84c;--gold2:#e8c96a;--red:#e05050;--green:#4ecb71;
+  --blue:#5b9cf6;--purple:#a78bfa;--text:#f0ede6;--muted:#6b6878;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;overflow-x:hidden}
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;opacity:.4}
+.hdr{padding:24px 28px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-badge{width:34px;height:34px;background:var(--gold);border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:'Frank Ruhl Libre',serif;font-weight:900;font-size:17px;color:#0d0d0f}
+.logo-text{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.logo-sub{font-size:10px;color:var(--muted);letter-spacing:.06em}
+.score-bar{display:flex;gap:14px;align-items:center}
+.score-pill{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;font-weight:600;letter-spacing:.06em}
+.score-pill span{color:var(--gold);font-size:15px}
+.mode-tabs{display:flex;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px}
+.mode-btn{padding:6px 13px;border:none;border-radius:7px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer;transition:all .2s;background:transparent;color:var(--muted)}
+.mode-btn.active{background:var(--gold);color:#0d0d0f}
+.main{display:grid;grid-template-columns:1fr 340px;min-height:calc(100vh - 82px)}
+.text-panel{padding:28px;border-right:1px solid var(--border);overflow-y:auto;max-height:calc(100vh - 82px)}
+.panel-title{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.panel-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.side-panel{padding:20px;overflow-y:auto;max-height:calc(100vh - 82px)}
+.text-block{margin-bottom:22px}
+.section-lbl{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:8px;opacity:.7}
+.text-heb{font-family:'Frank Ruhl Libre',serif;font-size:20px;line-height:2.1;direction:rtl;margin-bottom:6px}
+.text-fr{font-size:12px;line-height:1.7;color:var(--muted);font-style:italic}
+.w{display:inline;cursor:pointer;border-radius:3px;padding:1px 3px;margin:0 1px;transition:all .15s}
+.w:hover{background:rgba(201,168,76,.18);color:var(--gold2)}
+.w.selected{background:var(--gold);color:#0d0d0f}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:12px;transition:border-color .2s}
+.card.hl{border-color:var(--gold);box-shadow:0 0 18px rgba(201,168,76,.08)}
+.card-title{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.card-heb{font-family:'Frank Ruhl Libre',serif;font-size:21px;direction:rtl;color:var(--gold2);margin-bottom:3px;font-weight:700}
+.card-translit{font-size:10px;color:var(--muted);font-style:italic;letter-spacing:.04em;margin-bottom:7px;font-family:'Syne Mono',monospace}
+.card-fr{font-size:14px;color:var(--text);margin-bottom:8px;line-height:1.5}
+.card-note{font-size:11px;color:var(--muted);line-height:1.6;border-top:1px solid var(--border);padding-top:8px;margin-top:8px}
+.tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.t-nom{background:rgba(91,156,246,.2);color:var(--blue)}
+.t-verb{background:rgba(78,203,113,.2);color:var(--green)}
+.t-adj{background:rgba(201,168,76,.2);color:var(--gold)}
+.t-prep,.t-pron,.t-part,.t-adv,.t-conj{background:rgba(167,139,250,.2);color:var(--purple)}
+.t-cit{background:rgba(201,168,76,.2);color:var(--gold)}
+.t-id{background:rgba(224,80,80,.2);color:var(--red)}
+.t-surv{background:rgba(91,156,246,.2);color:var(--blue)}
+.t-mus{background:rgba(78,203,113,.2);color:var(--green)}
+.t-temp{background:rgba(167,139,250,.2);color:var(--purple)}
+.morpho-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.morpho-cell{background:var(--surface2);border-radius:6px;padding:7px 9px}
+.morpho-key{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px}
+.morpho-val{font-size:12px;color:var(--text);font-weight:600}
+.morpho-val.hv{font-family:'Frank Ruhl Libre',serif;font-size:16px;direction:rtl;color:var(--gold2)}
+.instr{padding:12px 14px;background:var(--surface2);border-left:3px solid var(--gold);border-radius:0 8px 8px 0;margin-bottom:14px;font-size:12px;color:var(--muted);line-height:1.6}
+.instr strong{color:var(--text)}
+.ctrl{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+.btn{padding:7px 14px;border:none;border-radius:8px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer;transition:all .2s}
+.btn-p{background:var(--gold);color:#0d0d0f}.btn-p:hover{background:var(--gold2)}
+.btn-g{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}.btn-g:hover{border-color:var(--gold);color:var(--gold)}
+.btn-d{background:rgba(224,80,80,.12);color:var(--red);border:1px solid rgba(224,80,80,.25)}
+.prog-wrap{margin-bottom:16px}
+.prog-row{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:5px}
+.prog-bar{height:3px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:2px;transition:width .4s ease}
+.match-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.match-col{display:flex;flex-direction:column;gap:7px}
+.match-item{padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;font-size:12px;line-height:1.4}
+.match-item.heb-i{font-family:'Frank Ruhl Libre',serif;font-size:17px;direction:rtl;text-align:right}
+.match-item:hover{border-color:var(--gold);background:rgba(201,168,76,.06)}
+.match-item.sel{border-color:var(--gold);background:rgba(201,168,76,.12);color:var(--gold)}
+.match-item.ok{border-color:var(--green);background:rgba(78,203,113,.08);color:var(--green);pointer-events:none}
+.match-item.bad{border-color:var(--red);background:rgba(224,80,80,.08);color:var(--red);animation:shake .4s ease}
+@keyframes popIn{0%{transform:scale(.85)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.toast{position:fixed;top:90px;left:50%;transform:translateX(-50%) translateY(-12px);padding:10px 22px;border-radius:10px;font-weight:700;font-size:13px;opacity:0;transition:all .25s;z-index:1000;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.good{background:rgba(78,203,113,.2);border:1px solid var(--green);color:var(--green)}
+.toast.bad{background:rgba(224,80,80,.2);border:1px solid var(--red);color:var(--red)}
+.toast.info{background:rgba(201,168,76,.2);border:1px solid var(--gold);color:var(--gold)}
+.spop{position:fixed;font-size:18px;font-weight:800;color:var(--gold);pointer-events:none;z-index:500;animation:spopA .8s ease forwards}
+@keyframes spopA{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-55px)}}
+.combo-el{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);font-size:42px;font-weight:800;color:var(--gold);text-align:center;pointer-events:none;z-index:400;opacity:0;animation:comboA .65s ease}
+@keyframes comboA{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-58%) scale(.85)}}
+.timer-wrap{position:relative;width:50px;height:50px;flex-shrink:0}
+.timer-wrap svg{transform:rotate(-90deg)}
+.timer-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--gold)}
+.results{text-align:center;padding:32px 16px}
+.res-score{font-size:66px;font-weight:800;color:var(--gold);line-height:1}
+.res-lbl{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin:6px 0 20px}
+.res-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px}
+.res-cell{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px}
+.res-num{font-size:22px;font-weight:800;color:var(--gold)}
+.res-clbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.wl-chip{font-family:'Frank Ruhl Libre',serif;font-size:14px;cursor:pointer;padding:2px 7px;border-radius:4px;border:1px solid var(--border);direction:rtl;display:inline-block;margin:2px;transition:all .15s;background:var(--surface2)}
+.wl-chip:hover{border-color:var(--gold);color:var(--gold)}
+@media(max-width:760px){.main{grid-template-columns:1fr}.text-panel{max-height:none;border-right:none;border-bottom:1px solid var(--border)}.side-panel{max-height:none}.match-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<div class="hdr">
+  <div class="logo">
+    <div class="logo-badge">ל</div>
+    <div>
+      <div class="logo-text">Analyseur de Texte</div>
+      <div class="logo-sub">לסלו רוט בן 105 · Hébreu ↔ Français</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div class="mode-tabs" id="modeTabs">
+      <button class="mode-btn active" data-mode="explore">🔍 Explorer</button>
+      <button class="mode-btn" data-mode="quiz">❓ Quiz</button>
+      <button class="mode-btn" data-mode="match">🔗 Paires</button>
+      <button class="mode-btn" data-mode="challenge">⚡ Défi</button>
+    </div>
+    <div class="score-bar">
+      <div class="score-pill">Score <span id="scoreVal">0</span></div>
+      <div class="score-pill">🔥 <span id="comboVal">×1</span></div>
+    </div>
+  </div>
+</div>
+<div class="main">
+  <div class="text-panel">
+    <div class="panel-title" id="panelTitle">Cliquez sur un mot hébreu pour l'explorer</div>
+    <div id="textContent"></div>
+  </div>
+  <div class="side-panel"><div id="sideContent"></div></div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────
+const WORDS = [
+  {id:'w1', heb:'אֲנִי',       tr:'ani',        fr:'Je / moi',                      cat:'pron', root:'—',      struct:'Pronom pers. 1sg',                  note:'Forme indépendante du pronom sujet de 1ère personne du singulier.'},
+  {id:'w2', heb:'אוֹמֵר',      tr:'omer',        fr:'Je dis / en train de dire',     cat:'verb', root:'א-מ-ר', struct:'Qal beinoni masc. sg.',               note:'Participe actif au Qal — exprime une action continue, habituelle.'},
+  {id:'w3', heb:'תּוֹדָה',     tr:'toda',         fr:'Merci / remerciement',          cat:'nom',  root:'י-ד-ה', struct:'Nom fém. sg. abs. (schème קְטָלָה)', note:'Littéralement reconnaissance. Même racine que יָדָה (rendre grâce).'},
+  {id:'w4', heb:'עַל',         tr:'al',           fr:'Sur / pour / à propos de',      cat:'prep', root:'—',      struct:'Préposition simple',                 note:'Très polyvalente : position spatiale, cause, sujet. Ici pour chaque jour.'},
+  {id:'w5', heb:'כָּל',        tr:'kol',          fr:'Chaque / tout',                 cat:'part', root:'כ-ל-ל', struct:'Quantificateur universel',            note:'Devant un nom indéfini au singulier = chaque. Devant défini = tout le.'},
+  {id:'w6', heb:'יוֹם',        tr:'yom',          fr:'Jour',                          cat:'nom',  root:'י-ו-מ', struct:'Nom masc. sg. abs. (schème קֹל)',    note:'Pluriel : יָמִים. Racine proto-sémitique *yawm, présente en arabe يوم.'},
+  {id:'w7', heb:'מְקַוֶּה',    tr:'mekave',       fr:'Il espère / espérant',          cat:'verb', root:'ק-ו-ה', struct:"Pi'el beinoni masc. sg.",              note:"Pi'el de ק-ו-ה = espérer. Même racine que תִּקְוָה (espoir)."},
+  {id:'w8', heb:'שֶׁיִּהְיוּ', tr:'sheyihyu',     fr:'Que nous aurons / qu\'ils soient', cat:'verb', root:'ה-י-ה', struct:'שֶׁ + Qal yiqtol 3mp',         note:'Conjonction de subordination + futur 3e pers. masc. pl. du verbe être.'},
+  {id:'w9', heb:'לָנוּ',       tr:'lanu',         fr:'Pour nous / à nous',            cat:'prep', root:'—',      struct:'לְ + suf. pronom. 1pl',              note:'Préposition לְ + suffixe nous. Inclusif : le locuteur inclut toute la société.'},
+  {id:'w10',heb:'רַק',         tr:'rak',          fr:'Seulement / uniquement',        cat:'adv',  root:'—',      struct:'Adverbe restrictif indéclinable',     note:'Renforce l\'aspect exclusif du souhait : rien que des jours calmes.'},
+  {id:'w11',heb:'יָמִים',      tr:'yamim',        fr:'Jours (pluriel)',               cat:'nom',  root:'י-ו-מ', struct:'Nom masc. pl. abs.',                  note:'Pluriel de יוֹם. Morphème ים- = pluriel masculin hébreu standard.'},
+  {id:'w12',heb:'שְׁקֵטִים',   tr:'shqetim',      fr:'Calmes / tranquilles',          cat:'adj',  root:'שׁ-ק-ט', struct:'Qal qatil, masc. pl.',              note:'Adjectif accordé avec יָמִים. Renvoie au calme politique et personnel.'},
+  {id:'w13',heb:'עַד',         tr:'ad',           fr:'Jusqu\'à / tant que',           cat:'prep', root:'—',      struct:'Préposition temporelle',              note:'Ici introduit une subordonnée conditionnelle (tant que...).'},
+  {id:'w14',heb:'שֶׁלֹּא',    tr:'shelo',         fr:'Tant qu\'on ne... pas',         cat:'conj', root:'—',      struct:'שֶׁ + לֹא : subord. + négation',     note:'Construction négative avec subordonnant.'},
+  {id:'w15',heb:'לוֹקְחִים',   tr:'lokkhim',      fr:'On prend / on enlève',          cat:'verb', root:'ל-ק-ח', struct:'Qal beinoni masc. pl.',               note:'Sujet indéfini : passif implicite. Tant qu\'on ne vous enlève pas.'},
+  {id:'w16',heb:'הָאֲוִיר',    tr:'haavir',       fr:'L\'air',                        cat:'nom',  root:'א-ו-ר', struct:'הַ + אֲוִיר : article + nom masc. sg.', note:'Métaphore de la vie et de l\'espace vital.'},
+  {id:'w17',heb:'יֵשׁ',        tr:'yesh',         fr:'Il y a / il existe',            cat:'part', root:'—',      struct:'Particule existentielle',             note:'Particule, non un verbe. Antonyme : אֵין (il n\'y a pas).'},
+  {id:'w18',heb:'תִּקְוָה',    tr:'tikva',         fr:'Espoir / espérance',            cat:'nom',  root:'ק-ו-ה', struct:'Schème תִּקְטָלָה, fém. sg. abs.',  note:'Nom de l\'hymne national israélien הַתִּקְוָה. Même racine que מְקַוֶּה.'},
+  {id:'w19',heb:'חַיִּים',     tr:'khayyim',       fr:'La vie (pluriel tantum)',       cat:'nom',  root:'ח-י-ה', struct:'Pl. tantum masc.',                    note:'Toujours au pluriel en hébreu. Aussi prénom masculin très courant.'},
+  {id:'w20',heb:'צָלוּל',      tr:'tsalul',        fr:'Lucide / clair d\'esprit',     cat:'adj',  root:'צ-ל-ל', struct:'Qal qatul, masc. sg.',                note:'Littéralement cristallin, pur. Pour l\'eau claire et l\'esprit vif.'},
+  {id:'w21',heb:'רָהוּט',      tr:'rahut',         fr:'Éloquent / fluide',            cat:'adj',  root:'ר-ה-ט', struct:'Qal qatul, masc. sg.',                note:'Le binôme צָלוּל וְרָהוּט est une formule journalistique pour la netteté mentale.'},
+  {id:'w22',heb:'שִׁלְשׁוֹם',  tr:'shilshom',     fr:'Avant-hier',                    cat:'adv',  root:'—',      struct:'Adverbe temporel figé',               note:'De שָׁלוֹשׁ (trois) + יוֹם (jour). En hébreu moderne : avant-hier.'},
+  {id:'w23',heb:'הִגִּיעַ',    tr:"higi'a",        fr:'Il est arrivé / il a atteint', cat:'verb', root:'נ-ג-ע', struct:"Hif'il qatal 3ms",                    note:"Hif'il causatif de נ-ג-ע (toucher). Sens : faire parvenir, donc atteindre."},
+  {id:'w24',heb:'גִּיל',       tr:'gil',           fr:'Âge',                          cat:'nom',  root:'ג-י-ל', struct:'Schème qil, masc. sg. abs.',          note:'Également : joie, génération. גִּיל הַזָּהָב = le troisième âge.'},
+  {id:'w25',heb:'מוּפְלָג',    tr:'muflag',        fr:'Avancé / exceptionnel',        cat:'adj',  root:'פ-ל-ג', struct:"Huf'al qatul, masc. sg.",              note:'גִּיל מוּפְלָג = âge remarquable. Terme respectueux pour la grande vieillesse.'},
+  {id:'w26',heb:'נִזְכָּר',    tr:'nizkhar',       fr:'Il se souvient / il se rappelle', cat:'verb', root:'ז-כ-ר', struct:"Nif'al beinoni masc. sg.",       note:"Nif'al réflexif. Très utilisé dans les témoignages de la Shoah."},
+  {id:'w27',heb:'פִּתְרוֹן',   tr:'pitron',        fr:'Solution / résolution',        cat:'nom',  root:'פ-ת-ר', struct:'Schème qitlon, masc. sg. abs.',      note:'De פ-ת-ר (résoudre). Même racine que l\'interprétation des rêves dans la Genèse.'},
+  {id:'w28',heb:'נֶצַח',       tr:'netsakh',       fr:'Éternité / victoire',          cat:'nom',  root:'נ-צ-ח', struct:'Schème qetal, masc. sg. abs.',       note:'Double sens : éternité et victoire. Même racine que מְנַצֵּחַ (chef d\'orchestre).'},
+  {id:'w29',heb:'תִּזְמֹרֶת',  tr:'tizmoret',     fr:'Orchestre',                    cat:'nom',  root:'ז-מ-ר', struct:'Schème tiqtal, fém. sg.',             note:'De ז-מ-ר (chanter, jouer). Même racine que מִזְמוֹר (psaume).'},
+  {id:'w30',heb:'עָלָה',       tr:'ala',           fr:'Il est monté / il a fait son alyah', cat:'verb', root:'ע-ל-ה', struct:'Qal qatal 3ms',             note:'Terme technique pour l\'immigration juive en Israël. Antonyme : יָרַד (émigrer).'},
+];
+
+const EXPRS = [
+  {id:'e1', heb:'עַד שֶׁלֹּא לוֹקְחִים לְךָ אֶת הָאֲוִיר', tr:"ad shelo lokkhim lekha et ha'avir", fr:'Tant qu\'on ne vous prend pas l\'air',            cat:'cit',  note:'Philosophie de résistance vitale. L\'air = métaphore du dernier souffle de vie.'},
+  {id:'e2', heb:'צָלוּל וְרָהוּט',                           tr:'tsalul verahut',                      fr:'Lucide et éloquent',                             cat:'id',   note:'Formule journalistique pour une personne âgée restée vive d\'esprit.'},
+  {id:'e3', heb:'הַזְּמַנִּים הָהֵם',                        tr:'hazmanim hahem',                      fr:'Ces temps-là (la Shoah)',                         cat:'surv', note:'Euphémisme pudique. Démonstratif lointain = distance mémorielle.'},
+  {id:'e4', heb:'הֻשְׁאַר בְּחַיִּים',                       tr:"hush'ar bekhayim",                    fr:'Fut laissé en vie',                              cat:'surv', note:'Passif implicite. Sujet indéfini = les nazis sans les nommer.'},
+  {id:'e5', heb:'עֶשֶׂר דַּקּוֹת שֶׁנִּרְאוּ כְּמוֹ נֶצַח', tr:"eser dakot shener'u kmo netsakh",    fr:'Dix minutes qui semblèrent une éternité',        cat:'mus',  note:'Hyperbole temporelle. L\'angoisse dilate le temps subjectif.'},
+  {id:'e6', heb:'שָׂמַחְתִּי לַחֲזֹר לַמַּחֲנֶה',          tr:'samakhti lakhazor lamakhane',          fr:'Je me réjouis de retourner au camp',             cat:'cit',  note:'Oxymore tragique : joie + retour au camp de concentration.'},
+  {id:'e7', heb:'הֶעֱמִיד שְׁנֵי דוֹרוֹת שֶׁל מוּזִיקָאִים', tr:"he'emid shnei dorot shel muzika'im", fr:'Il a formé deux générations de musiciens',       cat:'id',   note:"Hif'il de ע-מ-ד = faire se tenir debout. Métaphore pédagogique forte."},
+  {id:'e8', heb:'לִפְעָמִים עוֹשִׂים לֹא מַה שֶׁאוֹהֲבִים', tr:"lif'amim osim lo ma she'ohavim",    fr:'Parfois on fait ce que l\'on n\'aime pas',       cat:'cit',  note:'Sagesse universelle formulée au pluriel générique impersonnel.'},
+  {id:'e9', heb:'שׁוֹמְרִים אִיתוֹ עַל קֶשֶׁר',            tr:'shomrim ito al kesher',               fr:'Ils gardent contact avec lui',                   cat:'id',   note:'Locution figée. קֶשֶׁר = nœud, lien (aussi : complot).'},
+  {id:'e10',heb:'בְּ-1960 עָלָה לְיִשְׂרָאֵל',              tr:'be-1960 ala leYisrael',               fr:'En 1960 il fit son alyah en Israël',             cat:'temp', note:'עָלָה = monter. Terme technique de l\'immigration juive en Israël.'},
+];
+
+const SEGMENTS = [
+  {label:'La phrase centrale de Rot',
+   heb:['אֲנִי','אוֹמֵר','תּוֹדָה','עַל','כָּל','יוֹם','וּמְקַוֶּה','שֶׁיִּהְיוּ','לָנוּ','רַק','יָמִים','שְׁקֵטִים'],
+   wids:['w1','w2','w3','w4','w5','w6','w7','w8','w9','w10','w11','w12'],
+   fr:'Je dis merci pour chaque jour et j\'espère que nous n\'aurons que des jours calmes.'},
+  {label:'Condition de survie',
+   heb:['עַד','שֶׁלֹּא','לוֹקְחִים','לְךָ','אֶת','הָאֲוִיר','יֵשׁ','תִּקְוָה','וְיֵשׁ','חַיִּים'],
+   wids:['w13','w14','w15',null,null,'w16','w17','w18','w17','w19'],
+   fr:'Tant qu\'on ne vous prend pas l\'air, il y a espoir et il y a la vie.'},
+  {label:'Portrait du musicien',
+   heb:['צָלוּל','וְרָהוּט','הִגִּיעַ','לְגִיל','מוּפְלָג','נִזְכָּר','חִיפֵּשׂ','פִּתְרוֹן'],
+   wids:['w20','w21','w23','w24','w25','w26',null,'w27'],
+   fr:'Lucide et éloquent, il a atteint un âge exceptionnel. Il se souvient, chercha une solution.'},
+  {label:'Témoignage — l\'orchestre du camp',
+   heb:['עֶשֶׂר','דַּקּוֹת','שֶׁנִּרְאוּ','כְּמוֹ','נֶצַח','בְּתִזְמֹרֶת','הַמַּחֲנֶה'],
+   wids:[null,null,null,null,'w28','w29',null],
+   fr:'Dix minutes qui semblèrent une éternité — dans l\'orchestre du camp.'},
+  {label:'Alyah et héritage',
+   heb:['שִׁלְשׁוֹם','עָלָה','לְיִשְׂרָאֵל','הֶעֱמִיד','שְׁנֵי','דוֹרוֹת'],
+   wids:['w22','w30',null,null,null,null],
+   fr:'Avant-hier il monta en Israël et forma deux générations de musiciens.'},
+];
+
+// ── STATE ─────────────────────────────────────
+let mode = 'explore';
+let score = 0, combo = 1, comboCount = 0;
+let quizIdx = 0, quizCorrect = 0, quizWrong = 0, quizQueue = [];
+let matchLeft = null, matchRight = null, matchedPairs = new Set(), matchItems = [];
+let challengeTimer = null, challengeTime = 0, challengeIdx = 0, challengeWords = [];
+const CHTIME = 15;
+
+// ── BOOT ──────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+});
+
+function switchMode(m) {
+  mode = m;
+  if (challengeTimer) { clearInterval(challengeTimer); challengeTimer = null; }
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  renderText();
+  if (m === 'explore')   { setTitle('Cliquez sur un mot hébreu pour l\'explorer'); sideExplore(); }
+  if (m === 'quiz')      startQuiz();
+  if (m === 'match')     startMatch();
+  if (m === 'challenge') startChallenge();
+}
+
+function setTitle(t) { document.getElementById('panelTitle').textContent = t; }
+
+// ── TEXT PANEL ────────────────────────────────
+function renderText() {
+  const panel = document.getElementById('textContent');
+  panel.innerHTML = '';
+  SEGMENTS.forEach(seg => {
+    const div = mk('div', 'text-block');
+    const lbl = mk('div', 'section-lbl'); lbl.textContent = seg.label; div.appendChild(lbl);
+    const hDiv = mk('div', 'text-heb');
+    seg.heb.forEach((word, i) => {
+      const wid = seg.wids[i];
+      const wdata = wid ? WORDS.find(w => w.id === wid) : null;
+      const span = mk('span', wdata && mode === 'explore' ? 'w' : '');
+      span.textContent = word + ' ';
+      if (wdata && mode === 'explore') {
+        span.dataset.wid = wid;
+        span.addEventListener('click', () => {
+          document.querySelectorAll('.w.selected').forEach(e => e.classList.remove('selected'));
+          span.classList.add('selected');
+          showWord(wdata);
+        });
+      }
+      hDiv.appendChild(span);
+    });
+    div.appendChild(hDiv);
+    const fDiv = mk('div', 'text-fr'); fDiv.textContent = seg.fr; div.appendChild(fDiv);
+    panel.appendChild(div);
+  });
+}
+
+// ── SIDE: EXPLORE ─────────────────────────────
+const CTAG = {nom:'t-nom',verb:'t-verb',adj:'t-adj',prep:'t-prep',pron:'t-pron',part:'t-pron',adv:'t-pron',conj:'t-pron'};
+const CLBL = {nom:'Nom',verb:'Verbe',adj:'Adjectif',prep:'Prép.',pron:'Pronom',part:'Particule',adv:'Adverbe',conj:'Conj.'};
+const ECOL = {cit:'t-cit',id:'t-id',surv:'t-surv',mus:'t-mus',temp:'t-temp'};
+const ENML = {cit:'Citation',id:'Idiomatique',surv:'Témoignage',mus:'Musical',temp:'Temporel'};
+
+function showWord(w) {
+  const side = document.getElementById('sideContent');
+  side.innerHTML = '';
+  const card = mk('div', 'card hl');
+  const tag = mk('span', 'tag ' + (CTAG[w.cat] || 't-pron')); tag.textContent = CLBL[w.cat] || w.cat;
+  const heb = mk('div', 'card-heb'); heb.textContent = w.heb;
+  const tr  = mk('div', 'card-translit'); tr.textContent = w.tr;
+  const fr  = mk('div', 'card-fr'); fr.textContent = w.fr;
+  const mg  = mk('div', 'morpho-grid');
+  const mc1 = mk('div', 'morpho-cell'); mc1.innerHTML = '<div class="morpho-key">Racine</div><div class="morpho-val hv">' + w.root + '</div>';
+  const mc2 = mk('div', 'morpho-cell'); mc2.innerHTML = '<div class="morpho-key">Structure</div><div class="morpho-val" style="font-size:10px">' + w.struct + '</div>';
+  mg.appendChild(mc1); mg.appendChild(mc2);
+  const note = mk('div', 'card-note'); note.textContent = w.note;
+  const ctrl = mk('div', 'ctrl');
+  const bp = btn('btn-p', '+10 pts', () => addScore(10));
+  const bg = btn('btn-g', '\u2190 Retour', sideExplore);
+  ctrl.appendChild(bp); ctrl.appendChild(bg);
+  [tag,heb,tr,fr,mg,note,ctrl].forEach(n => card.appendChild(n));
+  side.appendChild(card);
+  side.appendChild(wordList());
+}
+
+function sideExplore() {
+  const side = document.getElementById('sideContent');
+  side.innerHTML = '';
+  const ins = mk('div', 'instr');
+  ins.innerHTML = '<strong>Mode Explorer</strong> — Cliquez sur un mot hébreu dans le texte pour voir son analyse morphologique complète.';
+  side.appendChild(ins);
+  EXPRS.slice(0, 4).forEach(e => {
+    const c = mk('div', 'card');
+    const t = mk('span', 'tag ' + (ECOL[e.cat] || 't-id')); t.textContent = ENML[e.cat] || e.cat;
+    const h = mk('div', 'card-heb'); h.style.fontSize = '17px'; h.textContent = e.heb;
+    const tr2 = mk('div', 'card-translit'); tr2.textContent = e.tr;
+    const f = mk('div', 'card-fr'); f.style.fontSize = '12px'; f.textContent = e.fr;
+    [t,h,tr2,f].forEach(n => c.appendChild(n));
+    side.appendChild(c);
+  });
+  const wrap = mk('div', ''); wrap.style.cssText = 'text-align:center;margin-top:12px';
+  const b = btn('btn-g', 'Tenter le Quiz \u2192', () => switchMode('quiz')); b.style.fontSize = '10px';
+  wrap.appendChild(b); side.appendChild(wrap);
+}
+
+function wordList() {
+  const card = mk('div', 'card');
+  const t = mk('div', 'card-title'); t.textContent = 'Tous les mots (' + WORDS.length + ')';
+  card.appendChild(t);
+  const wrap = mk('div', ''); wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:3px';
+  WORDS.forEach(w => {
+    const chip = mk('span', 'wl-chip'); chip.textContent = w.heb;
+    chip.addEventListener('click', () => showWord(w));
+    wrap.appendChild(chip);
+  });
+  card.appendChild(wrap);
+  return card;
+}
+
+// ── QUIZ ──────────────────────────────────────
+function startQuiz() {
+  quizIdx = 0; quizCorrect = 0; quizWrong = 0;
+  quizQueue = shuffle([...EXPRS]);
+  setTitle('Quiz — Associez l\'hébreu à sa traduction');
+  renderQuizQ();
+}
+
+function renderQuizQ() {
+  if (quizIdx >= quizQueue.length) { showQuizResults(); return; }
+  const q = quizQueue[quizIdx];
+  const opts = shuffle([q.fr, ...shuffle(EXPRS.filter(e => e.id !== q.id)).slice(0,3).map(e => e.fr)]);
+  const side = document.getElementById('sideContent');
+  side.innerHTML = '';
+
+  const pw = mk('div', 'prog-wrap');
+  const pr = mk('div', 'prog-row'); pr.innerHTML = '<span>Q ' + (quizIdx+1) + ' / ' + quizQueue.length + '</span><span style="color:var(--green)">&#10003; ' + quizCorrect + '</span>';
+  const pb = mk('div', 'prog-bar'); const pf = mk('div', 'prog-fill'); pf.style.width = (quizIdx/quizQueue.length*100) + '%'; pb.appendChild(pf);
+  pw.appendChild(pr); pw.appendChild(pb); side.appendChild(pw);
+
+  const qcard = mk('div', 'card hl');
+  const qtit = mk('div', 'card-title'); qtit.textContent = 'Que signifie cette expression ?';
+  const qheb = mk('div', 'card-heb'); qheb.textContent = q.heb;
+  const qtr = mk('div', 'card-translit'); qtr.textContent = q.tr;
+  [qtit,qheb,qtr].forEach(n => qcard.appendChild(n)); side.appendChild(qcard);
+
+  opts.forEach(opt => {
+    const item = mk('div', 'match-item'); item.textContent = opt;
+    item.addEventListener('click', () => {
+      side.querySelectorAll('.match-item').forEach(i => i.style.pointerEvents = 'none');
+      const correct = opt === q.fr;
+      if (correct) {
+        item.classList.add('ok'); quizCorrect++;
+        addScore(20 * combo);
+        toast('Correct ! +' + (20*combo), 'good');
+        comboCount++; if (comboCount >= 3) showCombo();
+      } else {
+        item.classList.add('bad'); quizWrong++;
+        side.querySelectorAll('.match-item').forEach(i => { if (i.textContent === q.fr) i.classList.add('ok'); });
+        comboCount = 0; combo = 1; updateUI();
+        toast('Incorrect…', 'bad');
+      }
+      setTimeout(() => { quizIdx++; renderQuizQ(); }, 1100);
+    });
+    side.appendChild(item);
+  });
+
+  const ctrl = mk('div', 'ctrl');
+  ctrl.appendChild(btn('btn-d', 'Passer', () => { quizIdx++; renderQuizQ(); }));
+  side.appendChild(ctrl);
+}
+
+function showQuizResults() {
+  const pct = Math.round(quizCorrect / quizQueue.length * 100);
+  const stars = pct >= 80 ? '★★★' : pct >= 50 ? '★★☆' : '★☆☆';
+  const side = document.getElementById('sideContent');
+  side.innerHTML = '';
+  const r = mk('div', 'results');
+  r.innerHTML = '<div class="res-score">' + pct + '%</div><div class="res-lbl">Score final</div><div style="font-size:28px;margin-bottom:18px">' + stars + '</div>' +
+    '<div class="res-grid"><div class="res-cell"><div class="res-num" style="color:var(--green)">' + quizCorrect + '</div><div class="res-clbl">Corrects</div></div>' +
+    '<div class="res-cell"><div class="res-num" style="color:var(--red)">' + quizWrong + '</div><div class="res-clbl">Erreurs</div></div>' +
+    '<div class="res-cell"><div class="res-num">' + score + '</div><div class="res-clbl">Points</div></div></div>';
+  const ctrl = mk('div', 'ctrl'); ctrl.style.justifyContent = 'center';
+  ctrl.appendChild(btn('btn-p', 'Rejouer', startQuiz));
+  ctrl.appendChild(btn('btn-g', 'Mode Paires \u2192', () => switchMode('match')));
+  r.appendChild(ctrl); side.appendChild(r);
+}
+
+// ── MATCH ─────────────────────────────────────
+function startMatch() {
+  matchLeft = null; matchRight = null; matchedPairs = new Set();
+  matchItems = shuffle([...EXPRS]).slice(0, 6);
+  setTitle('Paires — Reliez hébreu ↔ français');
+  renderMatchPanel(); renderMatchSide();
+}
+
+function renderMatchPanel() {
+  const panel = document.getElementById('textContent');
+  panel.innerHTML = '';
+  const ins = mk('div', 'instr'); ins.style.marginBottom = '18px';
+  ins.innerHTML = '<strong>Cliquez</strong> sur un hébreu puis sur sa traduction française pour former une paire.';
+  panel.appendChild(ins);
+
+  const grid = mk('div', 'match-grid');
+  const colL = mk('div', 'match-col');
+  const colR = mk('div', 'match-col');
+  const right = shuffle([...matchItems]);
+
+  matchItems.forEach(e => {
+    const item = mk('div', 'match-item heb-i'); item.id = 'ml-' + e.id; item.textContent = e.heb;
+    item.addEventListener('click', () => selectMatch('left', e.id));
+    colL.appendChild(item);
+  });
+  right.forEach(e => {
+    const item = mk('div', 'match-item'); item.id = 'mr-' + e.id; item.textContent = e.fr;
+    item.addEventListener('click', () => selectMatch('right', e.id));
+    colR.appendChild(item);
+  });
+  grid.appendChild(colL); grid.appendChild(colR); panel.appendChild(grid);
+}
+
+function renderMatchSide() {
+  const side = document.getElementById('sideContent');
+  side.innerHTML = '';
+  const ins = mk('div', 'instr'); ins.innerHTML = '<strong>Mode Paires</strong> — Associez chaque expression hébraïque à sa traduction française.';
+  side.appendChild(ins);
+  const pc = mk('div', 'card');
+  pc.innerHTML = '<div class="card-title">Progression</div><div class="prog-bar" style="margin-bottom:10px"><div class="prog-fill" id="mProg" style="width:0%"></div></div><div style="text-align:center;font-size:24px;font-weight:800;color:var(--gold)" id="mCount">0 / ' + matchItems.length + '</div>';
+  side.appendChild(pc);
+  const fb = mk('div', ''); fb.id = 'mFb'; side.appendChild(fb);
+  const ctrl = mk('div', 'ctrl');
+  ctrl.appendChild(btn('btn-p', 'Nouveau set', startMatch));
+  ctrl.appendChild(btn('btn-g', 'D\u00e9fi \u2192', () => switchMode('challenge')));
+  side.appendChild(ctrl);
+}
+
+function selectMatch(side, id) {
+  if (matchedPairs.has(id)) return;
+  if (side === 'left') {
+    document.querySelectorAll('.match-item.heb-i.sel').forEach(e => e.classList.remove('sel'));
+    matchLeft = id;
+    document.getElementById('ml-' + id).classList.add('sel');
+  } else {
+    document.querySelectorAll('[id^=mr-].sel').forEach(e => e.classList.remove('sel'));
+    matchRight = id;
+    document.getElementById('mr-' + id).classList.add('sel');
+  }
+  if (!matchLeft || !matchRight) return;
+  const lEl = document.getElementById('ml-' + matchLeft);
+  const rEl = document.getElementById('mr-' + matchRight);
+  if (matchLeft === matchRight) {
+    lEl.classList.remove('sel'); lEl.classList.add('ok');
+    rEl.classList.remove('sel'); rEl.classList.add('ok');
+    matchedPairs.add(matchLeft);
+    addScore(30 * combo); toast('Paire trouvée ! +' + (30*combo), 'good');
+    comboCount++; if (comboCount >= 2) showCombo();
+    const p = matchedPairs.size / matchItems.length * 100;
+    const mp = document.getElementById('mProg'); if (mp) mp.style.width = p + '%';
+    const mc = document.getElementById('mCount'); if (mc) mc.textContent = matchedPairs.size + ' / ' + matchItems.length;
+    const expr = matchItems.find(e => e.id === matchLeft);
+    const fb = document.getElementById('mFb');
+    if (fb && expr) {
+      const c = mk('div', 'card'); c.style.borderColor = 'var(--green)';
+      const tg = mk('span', 'tag t-mus'); tg.textContent = '\u2713 Correct';
+      const h = mk('div', 'card-heb'); h.style.fontSize = '15px'; h.textContent = expr.heb;
+      const f = mk('div', 'card-fr'); f.style.fontSize = '12px'; f.textContent = expr.fr;
+      const n = mk('div', 'card-note'); n.textContent = expr.note;
+      [tg,h,f,n].forEach(x => c.appendChild(x)); fb.innerHTML = ''; fb.appendChild(c);
+    }
+    if (matchedPairs.size === matchItems.length) setTimeout(() => toast('Parfait ! Toutes les paires 🎉', 'info'), 400);
+  } else {
+    lEl.classList.remove('sel'); lEl.classList.add('bad');
+    rEl.classList.remove('sel'); rEl.classList.add('bad');
+    setTimeout(() => { lEl.classList.remove('bad'); rEl.classList.remove('bad'); }, 500);
+    comboCount = 0; combo = 1; updateUI();
+    toast('Mauvaise paire…', 'bad');
+  }
+  matchLeft = null; matchRight = null;
+}
+
+// ── CHALLENGE ─────────────────────────────────
+function startChallenge() {
+  challengeIdx = 0; challengeTime = CHTIME;
+  challengeWords = shuffle([...WORDS]);
+  setTitle('Défi Chrono — Trouvez la traduction !');
+  renderChalQ();
+}
+
+function renderChalQ() {
+  if (challengeIdx >= challengeWords.length) { showChalResults(); return; }
+  const w = challengeWords[challengeIdx];
+  const opts = shuffle([w.fr, ...shuffle(WORDS.filter(x => x.id !== w.id)).slice(0,3).map(x => x.fr)]);
+  challengeTime = CHTIME;
+
+  const panel = document.getElementById('textContent');
+  panel.innerHTML = '';
+
+  const hrow = mk('div', ''); hrow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:24px';
+  const wi = mk('div', '');
+  const sl = mk('div', 'section-lbl'); sl.textContent = 'Défi ' + (challengeIdx+1) + ' / ' + challengeWords.length;
+  const wh = mk('div', ''); wh.style.cssText = 'font-family:"Frank Ruhl Libre",serif;font-size:44px;direction:rtl;color:var(--gold2);line-height:1.2'; wh.textContent = w.heb;
+  const wt = mk('div', ''); wt.style.cssText = 'font-size:12px;color:var(--muted);font-style:italic;margin-top:4px'; wt.textContent = w.tr;
+  [sl,wh,wt].forEach(n => wi.appendChild(n));
+
+  const tw = mk('div', 'timer-wrap');
+  tw.innerHTML = '<svg width="50" height="50" viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" stroke="var(--surface2)" stroke-width="4" fill="none"/><circle id="tArc" cx="25" cy="25" r="21" stroke="var(--green)" stroke-width="4" fill="none" stroke-dasharray="131.9" stroke-dashoffset="0" stroke-linecap="round"/></svg><div class="timer-num" id="tNum">' + CHTIME + '</div>';
+  hrow.appendChild(wi); hrow.appendChild(tw); panel.appendChild(hrow);
+
+  const og = mk('div', ''); og.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px';
+  opts.forEach(opt => {
+    const item = mk('div', 'match-item'); item.textContent = opt;
+    item.addEventListener('click', () => {
+      if (challengeTimer) { clearInterval(challengeTimer); challengeTimer = null; }
+      og.querySelectorAll('.match-item').forEach(i => i.style.pointerEvents = 'none');
+      if (opt === w.fr) {
+        item.classList.add('ok');
+        const pts = 15 * combo + Math.ceil(challengeTime * 2);
+        addScore(pts); toast('+' + pts + ' pts (temps: ' + challengeTime + 's)', 'good');
+        comboCount++; if (comboCount >= 3) showCombo();
+      } else {
+        item.classList.add('bad');
+        og.querySelectorAll('.match-item').forEach(i => { if (i.textContent === w.fr) i.classList.add('ok'); });
+        comboCount = 0; combo = 1; updateUI();
+        toast('Raté !', 'bad');
+      }
+      setTimeout(() => { challengeIdx++; renderChalQ(); }, 1000);
+    });
+    og.appendChild(item);
+  });
+  panel.appendChild(og);
+  const pb = mk('div', 'prog-bar'); pb.style.marginTop = '20px';
+  const pf = mk('div', 'prog-fill'); pf.style.width = (challengeIdx/challengeWords.length*100) + '%'; pb.appendChild(pf); panel.appendChild(pb);
+
+  // side
+  const side = document.getElementById('sideContent');
+  side.innerHTML = '';
+  const sc = mk('div', 'card');
+  const ct = mk('div', 'card-title'); ct.textContent = 'Défi chrono';
+  const ci = mk('div', ''); ci.style.cssText = 'font-size:11px;color:var(--muted);margin-bottom:10px'; ci.textContent = 'Répondez avant la fin du compte à rebours !';
+  const mg = mk('div', 'morpho-grid');
+  mg.innerHTML = '<div class="morpho-cell"><div class="morpho-key">Catégorie</div><div class="morpho-val">' + (CLBL[w.cat]||w.cat) + '</div></div><div class="morpho-cell"><div class="morpho-key">Racine</div><div class="morpho-val hv">' + w.root + '</div></div>';
+  const st = mk('div', 'card-title'); st.style.marginTop = '12px'; st.textContent = 'Score';
+  const sv = mk('div', ''); sv.style.cssText = 'font-size:30px;font-weight:800;color:var(--gold);text-align:center'; sv.textContent = score;
+  const sc2 = mk('div', ''); sc2.style.cssText = 'text-align:center;font-size:11px;color:var(--muted)'; sc2.textContent = 'Combo \u00d7' + combo;
+  [ct,ci,mg,st,sv,sc2].forEach(n => sc.appendChild(n)); side.appendChild(sc);
+  const bq = btn('btn-g', 'Quitter', () => { if (challengeTimer) clearInterval(challengeTimer); switchMode('explore'); });
+  bq.style.cssText = 'width:100%;margin-top:8px'; side.appendChild(bq);
+
+  if (challengeTimer) clearInterval(challengeTimer);
+  challengeTimer = setInterval(() => {
+    challengeTime--;
+    const numEl = document.getElementById('tNum');
+    const arcEl = document.getElementById('tArc');
+    if (numEl) numEl.textContent = challengeTime;
+    if (arcEl) {
+      arcEl.style.strokeDashoffset = 131.9 * (1 - challengeTime / CHTIME);
+      arcEl.style.stroke = challengeTime <= 5 ? 'var(--red)' : challengeTime <= 8 ? 'var(--gold)' : 'var(--green)';
+    }
+    if (challengeTime <= 0) {
+      clearInterval(challengeTimer); challengeTimer = null;
+      toast('Temps écoulé !', 'bad');
+      comboCount = 0; combo = 1; updateUI();
+      setTimeout(() => { challengeIdx++; renderChalQ(); }, 700);
+    }
+  }, 1000);
+}
+
+function showChalResults() {
+  if (challengeTimer) { clearInterval(challengeTimer); challengeTimer = null; }
+  const panel = document.getElementById('textContent');
+  panel.innerHTML = '';
+  const r = mk('div', 'results');
+  const emoji = score >= 600 ? '🏆' : score >= 300 ? '🥈' : '🥉';
+  r.innerHTML = '<div class="res-score">' + score + '</div><div class="res-lbl">Points totaux</div><div style="font-size:36px;margin-bottom:16px">' + emoji + '</div><div style="font-size:13px;color:var(--muted);margin-bottom:22px">' + challengeWords.length + ' mots analysés en mode défi chrono.</div>';
+  const ctrl = mk('div', 'ctrl'); ctrl.style.justifyContent = 'center';
+  ctrl.appendChild(btn('btn-p', 'Rejouer', startChallenge));
+  ctrl.appendChild(btn('btn-g', 'Explorer \u2192', () => switchMode('explore')));
+  r.appendChild(ctrl); panel.appendChild(r);
+}
+
+// ── HELPERS ───────────────────────────────────
+function addScore(pts) {
+  score += pts; updateUI();
+  const pop = document.createElement('div'); pop.className = 'spop'; pop.textContent = '+' + pts;
+  pop.style.cssText = 'top:' + (100 + Math.random()*80) + 'px;left:' + (150 + Math.random()*350) + 'px';
+  document.body.appendChild(pop); setTimeout(() => pop.remove(), 900);
+}
+function showCombo() {
+  const c = document.createElement('div'); c.className = 'combo-el';
+  c.innerHTML = '🔥 COMBO \u00d7' + combo + '<br><span style="font-size:18px">Enchaînez !</span>';
+  document.body.appendChild(c); setTimeout(() => c.remove(), 700);
+}
+function updateUI() {
+  document.getElementById('scoreVal').textContent = score;
+  document.getElementById('comboVal').textContent = '\u00d7' + combo;
+}
+function toast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+function mk(tag, cls, style) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (style) e.style.cssText = style;
+  return e;
+}
+function btn(cls, label, handler) {
+  const b = mk('button', 'btn ' + cls); b.textContent = label; b.addEventListener('click', handler); return b;
+}
+// START
+renderText();
+sideExplore();
+</script>
+</body>
+</html>
